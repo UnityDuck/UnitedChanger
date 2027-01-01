@@ -1,4 +1,6 @@
 import sys
+import os
+from pathlib import Path
 import sqlite3
 from templates import *
 import requests
@@ -153,11 +155,11 @@ class LoginWindow(QDialog):
         try:
             conn = sqlite3.connect("databases/users.sqlite")
             cursor = conn.cursor()
-            cursor.execute(f"SELECT id FROM users_table DISC")
+            cursor.execute("SELECT id FROM users_table LIMIT 1")
             last_id = cursor.fetchall()
             conn.commit()
             conn.close()
-            if last_id[-1] == 0:
+            if not last_id:
                 raise NoAvailableAccounts
             if not all([self.LoginLine.text(), self.PasswordLine.text()]):
                 raise FieldsAreNotFilled
@@ -231,8 +233,7 @@ class RegisterWindow(QDialog):
             if last_id is not None:
                 last_id_value = int(last_id[0])
             else:
-                print("Таблица пуста, нет элементов.")
-                return
+                return 1
         finally:
             cursor.close()
             connection.close()
@@ -649,6 +650,14 @@ class LoadingWindow(QDialog):
 
 
 if __name__ == "__main__":
+    root = Path(sys.executable if getattr(sys, 'frozen', False) else __file__).resolve().parent
+    os.chdir(root)
+    Path('logs').mkdir(exist_ok=True)
+    Path('databases').mkdir(exist_ok=True)
+    with sqlite3.connect('databases/users.sqlite') as db:
+        db.execute('CREATE TABLE IF NOT EXISTS users_table (id NUMERIC PRIMARY KEY, login TEXT, password TEXT)')
+        db.execute('CREATE TABLE IF NOT EXISTS favorite_values_table (id NUMERIC PRIMARY KEY, favoriteValues TEXT)')
+        db.execute('CREATE TABLE IF NOT EXISTS settings_table (id NUMERIC PRIMARY KEY, color_scheme TEXT)')
     app = QApplication(sys.argv)
     ProgressWindow = ProgressBarWindow()
     ProgressWindow.show()
